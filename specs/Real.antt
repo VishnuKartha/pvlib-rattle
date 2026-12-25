@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, ◌^◌
+use Rattle.core.specs.Numbers.Elementary.Models.Arc as Arc
+use Rattle.core.specs.Numbers.Elementary.Models.Power as Power
+use Rattle.core.specs.Numbers.Elementary.Models.Trig as Trig
+from RattleIeee.Arithmetic use add, div, mul, rem, sub, to_whole, toward_negative
+use RattleIeee.Arithmetic as Arithmetic
+from RattleIeee.Compare use lt
+from RattleIeee.Float use Float, binary64, canonicalize, is_nan, neg, with_sign
+from RattleIeee.Round use round
+from std.Bool use Bool, cond, false, true
+from std.Path use ◌≡◌
+
+infixl 65 ◌+◌ ◌-◌
+infixl 70 ◌*◌ ◌/◌
+abbrev pub ◌+◌ : Float → Float → Float
+◌+◌ = add binary64
+
+abbrev pub ◌-◌ : Float → Float → Float
+◌-◌ = sub binary64
+
+abbrev pub ◌*◌ : Float → Float → Float
+◌*◌ = mul binary64
+
+abbrev pub ◌/◌ : Float → Float → Float
+◌/◌ = div binary64
+
+abbrev pub dec : (n k : ℕ) → Float
+dec n k = round binary64 false n (10 ^ k)
+
+-- The same below zero.
+abbrev pub minus : (n k : ℕ) → Float
+minus n k = round binary64 true n (10 ^ k)
+
+abbrev pub int : ℕ → Float
+int n = dec n 0
+
+-- Every NaN becomes the same one.
+abbrev pub forget : Float → Float
+forget = canonicalize
+
+abbrev pub negated : Float → Float
+negated x = canonicalize (neg x)
+
+abbrev pub size : Float → Float
+size = with_sign false
+
+abbrev pub sqrt : Float → Float
+sqrt = Arithmetic.sqrt binary64
+
+abbrev pub floor : Float → Float
+floor = to_whole toward_negative binary64
+
+abbrev pub choose : Bool → Float → Float → Float
+choose test one other = cond test one other
+
+abbrev pub at_least : (x floor : Float) → Float
+at_least x floor = choose (lt x floor) floor x
+
+abbrev pub at_least_0 : Float → Float
+at_least_0 x = at_least x (int 0)
+
+-- A NaN isn't below 0 either.
+abbrev pub IsNotNegative : Float → Type 0
+IsNotNegative x = lt x (int 0) ≡ false
+
+abbrev pub within_1 : Float → Float
+within_1 x = choose (lt x (minus 1 0)) (minus 1 0) (choose (lt (int 1) x) (int 1) x)
+
+abbrev pub wrap_360 : Float → Float
+wrap_360 x = let rest = rem binary64 x (int 360) in choose (lt rest (int 0)) (rest + int 360) rest
+
+abbrev pub cube : Float → Float
+cube x = x * x * x
+
+-- The library's functions. It proves that each is within a part in 2 ^ 56 of the true value, then rounded.
+abbrev pub cos : Float → Float
+cos = Trig.cos
+
+abbrev pub sin : Float → Float
+sin = Trig.sin
+
+abbrev pub tan : Float → Float
+tan = Trig.tan
+
+abbrev pub asin : Float → Float
+asin = Arc.asin
+
+abbrev pub acos : Float → Float
+acos = Arc.acos
+
+abbrev pub atan2 : (y x : Float) → Float
+atan2 y x = choose (is_nan y) y (choose (is_nan x) x (Arc.atan2 y x))
+
+abbrev pub power : (x exponent : Float) → Float
+power x exponent = choose (is_nan x) x (Power.powf x exponent)
+
+abbrev pub radians : Float → Float
+radians x = x * dec 17453292519943295 18
+
+abbrev pub degrees : Float → Float
+degrees x = x * dec 5729577951308232 14
+
+abbrev pub cosd : Float → Float
+cosd x = cos (radians x)
+
+abbrev pub sind : Float → Float
+sind x = sin (radians x)

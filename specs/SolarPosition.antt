@@ -1,0 +1,130 @@
+-- pvlib's `ephemeris`. `t` counts centuries of 36525 days since the start of 1900.
+
+from Prim.Native.Nat use suc, zero, ℕ
+from Rattle.pvlib_rattle.specs.Real use
+    asin, atan2, choose, cos, cosd, cube, dec, degrees, floor, int, minus, negated, radians, sin, sind, size,
+    sqrt, tan, wrap_360, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from RattleIeee.Compare use lt
+from RattleIeee.Float use Float
+
+abbrev pub day_number : (year day : Float) → Float
+day_number year day =
+    let since = year - int 1900 in
+    since * int 365 + floor ((since - int 1) / int 4) - dec 5 1 + day
+
+abbrev pub sidereal : (day hours : Float) → Float
+sidereal day hours =
+    let t = day / int 36525 in
+    let midnight =
+      int 6 / int 24 + int 38 / int 1440
+      + (t * dec 8640184542 3 + dec 45836 3 + t * t * dec 929 4) / int 86400 in
+    wrap_360 (
+      (midnight - floor midnight) * int 360 + hours * dec 10027379093 10 / int 24 * int 360)
+
+abbrev pub obliquity : (t : Float) → Float
+obliquity t = dec 23452294 6 - t * dec 130125 7 - t * t * dec 164 8 + cube t * dec 503 9
+
+abbrev pub perigee : (day t : Float) → Float
+perigee day t = day * dec 470684 10 + dec 28122083 5 + t * t * dec 453 6 + cube t * dec 3 6
+
+abbrev pub mean_anomaly : (day t : Float) → Float
+mean_anomaly day t =
+    wrap_360 (day * dec 985600267 9 + dec 35847583 5 - t * t * dec 15 5 - cube t * dec 3 6)
+
+abbrev pub eccentricity : (t : Float) → Float
+eccentricity t = dec 1675104 8 - t * dec 418 7 - t * t * dec 126 9
+
+abbrev pub kepler_step : (mean e : Float) → Float × Float → Float × Float
+kepler_step mean e state =
+    let moves = lt (dec 1 4) (size (state.1 - state.0)) in
+    (choose moves state.1 state.0, choose moves (mean + degrees e * sind state.1) state.1)
+
+abbrev repeat : ℕ → (Float × Float → Float × Float) → Float × Float → Float × Float
+repeat zero _ state = state
+repeat (suc n) step state = step (repeat n step state)
+
+abbrev pub kepler : (mean e : Float) → Float
+kepler mean e = (repeat 8 (kepler_step mean e) (int 0, mean)).1
+
+abbrev pub true_anomaly : (e eccentric_anomaly : Float) → Float
+true_anomaly e eccentric_anomaly =
+    wrap_360 (
+      degrees (
+        atan2 (sqrt ((e + int 1) / (int 1 - e)) * tan (radians eccentric_anomaly / int 2)) (int 1)))
+    * int 2
+
+abbrev pub ecliptic_longitude : (day t : Float) → Float
+ecliptic_longitude day t =
+    let e = eccentricity t in
+    wrap_360 (perigee day t + true_anomaly e (kepler (mean_anomaly day t) e)) - int 20 / int 3600
+
+abbrev pub declination : (obliquity longitude : Float) → Float
+declination tilt longitude = asin (sind tilt * sind longitude)
+
+abbrev pub right_ascension : (obliquity longitude : Float) → Float
+right_ascension tilt longitude = degrees (atan2 (cosd tilt * sind longitude) (cosd longitude))
+
+-- The hour angle in degrees, and the declination in radians.
+abbrev pub hour_angle : (year day hours longitude : Float) → Float × Float
+hour_angle year day hours longitude =
+    let midnight = day_number year day in
+    let now = midnight + hours / int 24 in
+    let t = now / int 36525 in
+    let sun = ecliptic_longitude now t in
+    (wrap_360 (sidereal midnight hours + int 360 + longitude) - right_ascension (obliquity t) sun,
+      declination (obliquity t) sun)
+
+abbrev pub elevation : (latitude declination hour_angle : Float) → Float
+elevation latitude sun hour =
+    degrees (asin (cosd latitude * cos sun * cosd hour + sind latitude * sin sun))
+
+abbrev pub azimuth : (latitude declination hour_angle : Float) → Float
+azimuth latitude sun hour =
+    let north = cosd latitude * tan sun - sind latitude * cosd hour in
+    let angle = degrees (atan2 (negated (sind hour)) north) in
+    choose (lt angle (int 0)) (angle + int 360) angle
+
+abbrev pub refraction : (elevation pressure temperature : Float) → Float
+refraction e pressure temperature =
+    let slope = tan (radians e) in
+    let high =
+      dec 581 1 / slope - dec 7 2 / cube slope + dec 86 6 / (cube slope * slope * slope) in
+    let low = e * (e * (e * (e * dec 711 3 - dec 1279 2) + dec 1034 1) - dec 5182 1) + int 1735 in
+    let set = minus 20774 3 / slope in
+    let seconds =
+      choose (lt (int 85) e) (int 0) (
+        choose (lt (int 5) e) high (
+          choose (lt (minus 575 3) e) low (choose (lt (minus 1 0) e) set (int 0)))) in
+    seconds * (int 283 / (temperature + int 273) * (pressure / int 101325) / int 3600)
+
+abbrev pub turned_back : (hour_angle : Float) → Float
+turned_back hour = choose (lt (int 180) (size hour)) (hour - int 360) hour
+
+abbrev pub solar_time : (hour_angle : Float) → Float
+solar_time hour = (turned_back hour + int 180) / int 15
+
+mod _ (year day hours latitude longitude : Float) where
+  abbrev hour : Float
+  hour = (hour_angle year day hours longitude).0
+
+  abbrev sun : Float
+  sun = (hour_angle year day hours longitude).1
+
+  abbrev pub sun_elevation : Float
+  sun_elevation = elevation latitude sun hour
+
+  abbrev pub sun_zenith : Float
+  sun_zenith = int 90 - sun_elevation
+
+  abbrev pub sun_azimuth : Float
+  sun_azimuth = azimuth latitude sun hour
+
+  abbrev pub sun_time : Float
+  sun_time = solar_time hour
+
+  abbrev pub sun_apparent_elevation : (pressure temperature : Float) → Float
+  sun_apparent_elevation pressure temperature =
+      sun_elevation + refraction sun_elevation pressure temperature
+
+  abbrev pub sun_apparent_zenith : (pressure temperature : Float) → Float
+  sun_apparent_zenith pressure temperature = int 90 - sun_apparent_elevation pressure temperature

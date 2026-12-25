@@ -1,0 +1,150 @@
+from Rattle.pvlib_rattle.specs.Real use
+    acos, at_least, at_least_0, choose, cos, cosd, cube, dec, degrees, forget, int, minus, power, radians, sin,
+    sind, size, sqrt, within_1, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from Rattle.pvlib_rattle.types use
+    HayDavies, Isotropic, Klucher, Perez, Reindl,
+    irradiance-SkyModel
+from RattleIeee.Compare use eq, le, lt
+from RattleIeee.Float use Float, canonical_nan, is_nan
+from std.Bool use false
+from std.Path use ◌≡◌
+
+-- Kasten and Young, 1989.
+abbrev pub airmass : (zenith : Float) → Float
+airmass zenith =
+    let z = choose (lt (int 90) zenith) canonical_nan zenith in
+    int 1 / (cosd z + power (int 90 - z + dec 607995 5) (minus 16364 4) * dec 50572 5)
+
+-- Spencer, 1971.
+abbrev pub extra_radiation : (day solar_constant : Float) → Float
+extra_radiation day solar_constant =
+    let b = (day - int 1) * (int 2 * dec 3141592653589793 15 / int 365) in
+    solar_constant * (
+      cos b * dec 34221 6 + dec 100011 5 + sin b * dec 128 5 + cos (b * int 2) * dec 719 6
+      + sin (b * int 2) * dec 77 6)
+
+mod _ (tilt azimuth zenith sun : Float) where
+  abbrev pub aoi_projection : Float
+  aoi_projection = within_1 (cosd tilt * cosd zenith + sind tilt * sind zenith * cosd (sun - azimuth))
+
+  abbrev pub aoi : Float
+  aoi = degrees (acos aoi_projection)
+
+  abbrev pub beam_component : (dni : Float) → Float
+  beam_component dni = at_least_0 (dni * aoi_projection)
+
+  abbrev pub beam_ratio : Float
+  beam_ratio = at_least_0 aoi_projection / at_least (cosd zenith) (dec 1745 5)
+
+-- A NaN is neither below -1 nor above 1.
+abbrev pub IsWithin1 : Float → Type 0
+IsWithin1 x = (lt x (minus 1 0) ≡ false) × (lt (int 1) x ≡ false)
+
+abbrev pub ground_diffuse : (tilt ghi albedo : Float) → Float
+ground_diffuse tilt ghi albedo = ghi * albedo * (int 1 - cosd tilt) * dec 5 1
+
+abbrev pub isotropic : (tilt dhi : Float) → Float
+isotropic tilt dhi = dhi * (cosd tilt + int 1) * dec 5 1
+
+abbrev pub klucher : (tilt azimuth dhi ghi zenith sun : Float) → Float
+klucher tilt azimuth dhi ghi zenith sun =
+    let cos_tt = at_least_0 (aoi_projection tilt azimuth zenith sun) in
+    let clear = int 1 - dhi / ghi * (dhi / ghi) in
+    let f = choose (is_nan clear) (int 0) clear in
+    dhi * ((cosd tilt + int 1) * dec 5 1) * (f * cube (sind (tilt * dec 5 1)) + int 1)
+    * (f * (cos_tt * cos_tt) * cube (sind zenith) + int 1)
+
+abbrev pub haydavies : (tilt azimuth dhi dni extra zenith sun : Float) → Float
+haydavies tilt azimuth dhi dni extra zenith sun =
+    let ai = dni / extra in
+    at_least_0 (dhi * (int 1 - ai) * ((cosd tilt + int 1) * dec 5 1))
+    + at_least_0 (dhi * (ai * beam_ratio tilt azimuth zenith sun))
+
+abbrev pub reindl : (tilt azimuth dhi dni ghi extra zenith sun : Float) → Float
+reindl tilt azimuth dhi dni ghi extra zenith sun =
+    let ai = dni / extra in
+    let share = choose (eq ghi (int 0)) (int 0) (at_least_0 (dni * cosd zenith) / ghi) in
+    let term1 = (int 1 - ai) * ((cosd tilt + int 1) / int 2) in
+    dhi * (
+      term1 + ai * beam_ratio tilt azimuth zenith sun
+      + term1 * (sqrt share * cube (sind (tilt / int 2))))
+
+-- Perez, 1990. `z` is the zenith in radians.
+abbrev pub clearness : (dhi dni z : Float) → Float
+clearness dhi dni z = let k = cube z * dec 1041 3 in ((dhi + dni) / dhi + k) / (k + int 1)
+
+abbrev pub by_clearness : (eps a b c d e f g h : Float) → Float
+by_clearness eps a b c d e f g h =
+    choose (le (int 0) eps)
+      (choose (lt eps (dec 1065 3)) a (
+        choose (lt eps (dec 123 2)) b (
+          choose (lt eps (dec 15 1)) c (
+            choose (lt eps (dec 195 2)) d (
+              choose (lt eps (dec 28 1)) e (choose (lt eps (dec 45 1)) f (choose (lt eps (dec 62 1)) g h)))))))
+      canonical_nan
+
+mod _ (eps delta z : Float) where
+  abbrev f11 : Float
+  f11 = by_clearness eps (minus 8 3) (dec 13 2) (dec 33 2) (dec 568 3) (dec 873 3) (dec 1132 3) (dec 106 2) (dec 678 3)
+
+  abbrev f12 : Float
+  f12 = by_clearness eps (dec 588 3) (dec 683 3) (dec 487 3) (dec 187 3) (minus 392 3) (minus 1237 3) (minus 16 1) (minus 327 3)
+
+  abbrev f13 : Float
+  f13 = by_clearness eps (minus 62 3) (minus 151 3) (minus 221 3) (minus 295 3) (minus 362 3) (minus 412 3) (minus 359 3) (minus 25 2)
+
+  abbrev f21 : Float
+  f21 = by_clearness eps (minus 6 2) (minus 19 3) (dec 55 3) (dec 109 3) (dec 226 3) (dec 288 3) (dec 264 3) (dec 156 3)
+
+  abbrev f22 : Float
+  f22 = by_clearness eps (dec 72 3) (dec 66 3) (minus 64 3) (minus 152 3) (minus 462 3) (minus 823 3) (minus 1127 3) (minus 1377 3)
+
+  abbrev f23 : Float
+  f23 = by_clearness eps (minus 22 3) (minus 29 3) (minus 26 3) (minus 14 3) (dec 1 3) (dec 56 3) (dec 131 3) (dec 251 3)
+
+  abbrev pub perez_sun : Float
+  perez_sun = at_least_0 (f11 + f12 * delta + f13 * z)
+
+  abbrev pub perez_horizon : Float
+  perez_horizon = f21 + f22 * delta + f23 * z
+
+abbrev pub perez : (tilt azimuth dhi dni extra zenith sun airmass : Float) → Float
+perez tilt azimuth dhi dni extra zenith sun airmass =
+    let z = radians zenith in
+    let delta = dhi * airmass / extra in
+    let eps = clearness dhi dni z in
+    let f1 = perez_sun eps delta z in
+    let a = at_least_0 (aoi_projection tilt azimuth zenith sun) in
+    let b = at_least (cosd zenith) (cosd (int 85)) in
+    choose (is_nan airmass) (int 0) (
+      at_least_0 (
+        dhi * (
+          (int 1 - f1) * dec 5 1 * (cosd tilt + int 1) + f1 * a / b
+          + perez_horizon eps delta z * sind tilt)))
+
+abbrev pub poa_direct : (aoi dni : Float) → Float
+poa_direct aoi dni = at_least_0 (dni * cosd aoi)
+
+abbrev pub poa_diffuse : (sky ground : Float) → Float
+poa_diffuse sky ground = sky + ground
+
+abbrev pub poa_global : (aoi dni sky ground : Float) → Float
+poa_global aoi dni sky ground = poa_direct aoi dni + poa_diffuse sky ground
+
+mod _ (tilt azimuth zenith sun dni : Float) where
+  abbrev pub total_direct : Float
+  total_direct = poa_direct (aoi tilt azimuth zenith sun) dni
+
+  abbrev pub sky_diffuse : (ghi dhi : Float) → irradiance-SkyModel → Float
+  sky_diffuse ghi dhi Isotropic = isotropic tilt dhi
+  sky_diffuse ghi dhi Klucher = klucher tilt azimuth dhi ghi zenith sun
+  sky_diffuse ghi dhi (HayDavies extra) = haydavies tilt azimuth dhi dni (forget extra) zenith sun
+  sky_diffuse ghi dhi (Reindl extra) = reindl tilt azimuth dhi dni ghi (forget extra) zenith sun
+  sky_diffuse ghi dhi (Perez extra airmass) =
+      perez tilt azimuth dhi dni (forget extra) zenith sun (forget airmass)
+
+  abbrev pub total_diffuse : (ghi dhi albedo : Float) → irradiance-SkyModel → Float
+  total_diffuse ghi dhi albedo model = poa_diffuse (sky_diffuse ghi dhi model) (ground_diffuse tilt ghi albedo)
+
+  abbrev pub total_global : (ghi dhi albedo : Float) → irradiance-SkyModel → Float
+  total_global ghi dhi albedo model = total_direct + total_diffuse ghi dhi albedo model

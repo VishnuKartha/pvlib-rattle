@@ -1,0 +1,19 @@
+-- What each function computes, as pvlib's formulas. Each operation rounds to binary64.
+--
+-- `dec n k` is the float nearest to n / 10 ^ k, so `dec 25 2` is what 0.25 means in Python.
+
+pub mod Real
+pub mod Irradiance
+pub mod SolarPosition
+pub from Rattle.pvlib_rattle.specs.Real use
+    IsNotNegative, acos, asin, at_least, at_least_0, atan2, choose, cos, cosd, cube, degrees, forget, power,
+    radians, sin, sind, tan, within_1, wrap_360
+pub from Rattle.pvlib_rattle.specs.Irradiance use
+    airmass, aoi, aoi_projection, beam_component, beam_ratio, by_clearness, clearness, extra_radiation,
+    ground_diffuse, haydavies, isotropic, klucher, perez, perez_horizon, perez_sun, poa_diffuse, poa_direct, poa_global,
+    reindl, sky_diffuse, total_diffuse, total_direct, total_global, IsWithin1
+pub from Rattle.pvlib_rattle.specs.SolarPosition use
+    azimuth, day_number, declination, eccentricity, ecliptic_longitude, elevation, hour_angle, kepler,
+    kepler_step, mean_anomaly, obliquity, perigee, refraction, right_ascension, sidereal, solar_time,
+    sun_apparent_elevation, sun_apparent_zenith, sun_azimuth, sun_elevation, sun_time, sun_zenith,
+    true_anomaly, turned_back

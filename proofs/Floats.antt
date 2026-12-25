@@ -1,0 +1,80 @@
+-- Lemmas on floats that name no goal.
+
+use Rattle.core.specs.Numbers.Elementary.Models.Arc as Arc
+use Rattle.core.specs.Numbers.Elementary.Models.Trig as Trig
+from Rattle.pvlib_rattle.specs use IsNotNegative, IsWithin1, within_1
+from Rattle.pvlib_rattle.specs.Real use int, minus
+from RattleIeee.Compare use lt
+from RattleIeee.Float use Float, canonicalize, fin, inf, is_nan, nan
+from std.Bool use Bool, cond, false, false≢true, true
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- The library's functions don't look at a NaN's bits.
+pub cos_forget : (x : Float) → Trig.cos x ≡ Trig.cos (canonicalize x)
+unfolding Trig.cos Trig.small_cos
+cos_forget (nan _ _ _) = refl
+cos_forget (inf _) = refl
+cos_forget (fin _ _ _) = refl
+
+pub sin_forget : (x : Float) → Trig.sin x ≡ Trig.sin (canonicalize x)
+unfolding Trig.sin Trig.small_sin
+sin_forget (nan _ _ _) = refl
+sin_forget (inf _) = refl
+sin_forget (fin _ _ _) = refl
+
+pub tan_forget : (x : Float) → Trig.tan x ≡ Trig.tan (canonicalize x)
+unfolding Trig.tan Trig.small_tan
+tan_forget (nan _ _ _) = refl
+tan_forget (inf _) = refl
+tan_forget (fin _ _ _) = refl
+
+pub asin_forget : (x : Float) → Arc.asin x ≡ Arc.asin (canonicalize x)
+unfolding Arc.asin
+asin_forget (nan _ _ _) = refl
+asin_forget (inf _) = refl
+asin_forget (fin _ _ _) = refl
+
+pub acos_forget : (x : Float) → Arc.acos x ≡ Arc.acos (canonicalize x)
+unfolding Arc.acos
+acos_forget (nan _ _ _) = refl
+acos_forget (inf _) = refl
+acos_forget (fin _ _ _) = refl
+
+-- Only a NaN has bits to forget.
+pub same : (r x : Float) → canonicalize r ≡ x → is_nan x ≡ false → r ≡ x
+same (nan _ _ _) _ is number = absurd (false≢true (sym number ∙ sym (ap is_nan is)))
+same (inf _) _ is _ = is
+same (fin _ _ _) _ is _ = is
+
+-- The last arm matters only if the test fails.
+pub guarded : (test : Bool) (one a b : Float) → (test ≡ false → a ≡ b) → cond test one a ≡ cond test one b
+guarded true _ _ _ _ = refl
+guarded false _ _ _ is = is refl
+
+pub not_negative_bits : (r : Float) → IsNotNegative (canonicalize r) → IsNotNegative r
+not_negative_bits (nan _ _ _) _ = refl
+not_negative_bits (inf _) it = it
+not_negative_bits (fin _ _ _) it = it
+
+pub either_not_negative : (test : Bool) (one other : Float)
+    → IsNotNegative one
+    → IsNotNegative other
+    → IsNotNegative (cond test one other)
+either_not_negative true _ _ it _ = it
+either_not_negative false _ _ _ it = it
+
+pub within_1_bits : (r : Float) → IsWithin1 (canonicalize r) → IsWithin1 r
+within_1_bits (nan _ _ _) _ = (refl, refl)
+within_1_bits (inf _) it = it
+within_1_bits (fin _ _ _) it = it
+
+clipped : (x : Float) (low high : Bool)
+    → lt x (minus 1 0) ≡ low
+    → lt (int 1) x ≡ high
+    → IsWithin1 (cond low (minus 1 0) (cond high (int 1) x))
+clipped _ true _ _ _ = (refl, refl)
+clipped _ false true _ _ = (refl, refl)
+clipped _ false false above below = (above, below)
+
+pub is_within_1 : (x : Float) → IsWithin1 (within_1 x)
+is_within_1 x = clipped x (lt x (minus 1 0)) (lt (int 1) x) refl refl

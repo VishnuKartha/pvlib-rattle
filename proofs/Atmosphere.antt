@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Atmosphere ⦃this_target : ThisTarget⦄ where
+
+-- Each goal follows by putting what each step gives, the last one first, into the formula.
+
+from Rattle.pvlib_rattle.crate.needs use
+    atmosphere-get_relative_airmass-returns-goal
+
+pub atmosphere-get_relative_airmass-returns {𝓁} : atmosphere-get_relative_airmass-returns-goal {𝓁}
+atmosphere-get_relative_airmass-returns known =
+    rw (
+      known.number.ensures.value, known.cosd.ensures.value, known.new-3.ensures.value,
+      known.power-bent.ensures.value, known.new-2.ensures.value, known.choose-z.ensures.value,
+      known.new.ensures.value, known.new-zenith.ensures.value)

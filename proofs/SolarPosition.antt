@@ -1,0 +1,158 @@
+from RattleGenerated.Prelude use ThisTarget
+mod SolarPosition ⦃this_target : ThisTarget⦄ where
+
+-- Each goal follows by putting what each step gives, the last one first, into the formula.
+
+from Rattle.pvlib_rattle.crate.needs use
+    solarposition-azimuth-returns-goal, solarposition-day_number-returns-goal,
+    solarposition-declination-returns-goal, solarposition-eccentricity-returns-goal,
+    solarposition-ecliptic_longitude-returns-goal, solarposition-elevation-returns-goal,
+    solarposition-ephemeris-returns-clause-apparent_elevation-goal,
+    solarposition-ephemeris-returns-clause-apparent_zenith-goal,
+    solarposition-ephemeris-returns-clause-azimuth-goal,
+    solarposition-ephemeris-returns-clause-elevation-goal,
+    solarposition-ephemeris-returns-clause-solar_time-goal,
+    solarposition-ephemeris-returns-clause-zenith-goal, solarposition-hour_angle-returns-goal,
+    solarposition-kepler-returns-goal, solarposition-kepler_step-returns-goal,
+    solarposition-mean_anomaly-returns-goal, solarposition-obliquity-returns-goal,
+    solarposition-perigee-returns-goal, solarposition-refraction-returns-goal,
+    solarposition-right_ascension-returns-goal, solarposition-sidereal-returns-goal,
+    solarposition-true_anomaly-returns-goal
+from std.Path use refl
+
+pub solarposition-day_number-returns {𝓁} : solarposition-day_number-returns-goal {𝓁}
+solarposition-day_number-returns known = rw (known.floor.ensures.value, known.since.is)
+
+pub solarposition-sidereal-returns {𝓁} : solarposition-sidereal-returns-goal {𝓁}
+solarposition-sidereal-returns known =
+    rw (
+      known.wrap_360.ensures.value, known.floor.ensures.value, known.midnight.is, known.new-2.ensures.value,
+      known.new.ensures.value, known.t.is)
+
+pub solarposition-obliquity-returns {𝓁} : solarposition-obliquity-returns-goal {𝓁}
+solarposition-obliquity-returns known = rw (known.cube.ensures.value, known.new.ensures.value)
+
+pub solarposition-perigee-returns {𝓁} : solarposition-perigee-returns-goal {𝓁}
+solarposition-perigee-returns known = rw known.cube.ensures.value
+
+pub solarposition-mean_anomaly-returns {𝓁} : solarposition-mean_anomaly-returns-goal {𝓁}
+solarposition-mean_anomaly-returns known = rw (known.wrap_360.ensures.value, known.cube.ensures.value)
+
+pub solarposition-eccentricity-returns {𝓁} : solarposition-eccentricity-returns-goal {𝓁}
+solarposition-eccentricity-returns known = rw known.new.ensures.value
+
+pub solarposition-kepler_step-returns {𝓁} : solarposition-kepler_step-returns-goal {𝓁}
+solarposition-kepler_step-returns known =
+    rw (
+      known.choose-2.ensures.value, known.choose.ensures.value, known.next.is, known.sind.ensures.value,
+      known.degrees.ensures.value, known.moves.is, known.abs.ensures.value)
+
+pub solarposition-kepler-returns {𝓁} : solarposition-kepler-returns-goal {𝓁}
+solarposition-kepler-returns known =
+    rw (
+      known.kepler_step-state-8.ensures.value, known.kepler_step-state-7.ensures.value,
+      known.kepler_step-state-6.ensures.value, known.kepler_step-state-5.ensures.value,
+      known.kepler_step-state-4.ensures.value, known.kepler_step-state-3.ensures.value,
+      known.kepler_step-state-2.ensures.value, known.kepler_step-state.ensures.value,
+      known.new.ensures.value)
+
+pub solarposition-true_anomaly-returns {𝓁} : solarposition-true_anomaly-returns-goal {𝓁}
+solarposition-true_anomaly-returns known =
+    rw (
+      known.wrap_360.ensures.value, known.degrees.ensures.value, known.atan2-half.ensures.value,
+      known.new-2.ensures.value, known.tan.ensures.value, known.radians.ensures.value,
+      known.sqrt-stretch.ensures.value, known.new.ensures.value)
+
+pub solarposition-ecliptic_longitude-returns {𝓁} : solarposition-ecliptic_longitude-returns-goal {𝓁}
+solarposition-ecliptic_longitude-returns known =
+    rw (
+      known.new.ensures.value, known.wrap_360.ensures.value, known.perigee.ensures.value,
+      known.true_anomaly-anomaly.ensures.value, known.kepler.ensures.value,
+      known.mean_anomaly.ensures.value, known.eccentricity-e.ensures.value)
+
+pub solarposition-declination-returns {𝓁} : solarposition-declination-returns-goal {𝓁}
+solarposition-declination-returns known =
+    rw (
+      known.asin.ensures.value, known.sind-2.ensures.value, known.sind.ensures.value)
+
+pub solarposition-right_ascension-returns {𝓁} : solarposition-right_ascension-returns-goal {𝓁}
+solarposition-right_ascension-returns known =
+    rw (
+      known.degrees.ensures.value, known.atan2.ensures.value, known.cosd-2.ensures.value,
+      known.sind.ensures.value, known.cosd.ensures.value)
+
+pub solarposition-hour_angle-returns {𝓁} : solarposition-hour_angle-returns-goal {𝓁}
+solarposition-hour_angle-returns known =
+    rw (
+      known.declination.ensures.value, known.right_ascension.ensures.value,
+      known.wrap_360-local.ensures.value, known.sidereal.ensures.value,
+      known.ecliptic_longitude-sun.ensures.value, known.obliquity-tilt.ensures.value, known.t.is,
+      known.day.is, known.day_number-midnight.ensures.value)
+
+pub solarposition-elevation-returns {𝓁} : solarposition-elevation-returns-goal {𝓁}
+solarposition-elevation-returns known =
+    rw (
+      known.degrees.ensures.value, known.asin.ensures.value, known.sin.ensures.value,
+      known.sind.ensures.value, known.cosd-2.ensures.value, known.cos.ensures.value,
+      known.cosd.ensures.value)
+
+pub solarposition-azimuth-returns {𝓁} : solarposition-azimuth-returns-goal {𝓁}
+solarposition-azimuth-returns known =
+    rw (
+      known.choose.ensures.value, known.degrees-angle.ensures.value, known.atan2.ensures.value,
+      known.sind-2.ensures.value, known.north.is, known.cosd-2.ensures.value, known.sind.ensures.value,
+      known.tan.ensures.value, known.cosd.ensures.value)
+
+pub solarposition-refraction-returns {𝓁} : solarposition-refraction-returns-goal {𝓁}
+solarposition-refraction-returns known =
+    rw (
+      known.new-5.ensures.value, known.choose-seconds.ensures.value, known.choose-2.ensures.value,
+      known.choose-below.ensures.value, known.choose.ensures.value, known.new-zero.ensures.value,
+      known.set.is, known.new-4.ensures.value, known.low.is, known.high.is, known.cube-2.ensures.value,
+      known.new-3.ensures.value, known.cube.ensures.value, known.new-2.ensures.value,
+      known.new.ensures.value, known.tan-slope.ensures.value, known.radians.ensures.value)
+
+pub solarposition-ephemeris-returns-clause-apparent_elevation {𝓁} : solarposition-ephemeris-returns-clause-apparent_elevation-goal {𝓁}
+solarposition-ephemeris-returns-clause-apparent_elevation known =
+    rw (
+      known.number.ensures.value, known.apparent.is, known.refraction.ensures.value,
+      known.new-6.ensures.value, known.new-5.ensures.value, known.elevation-height.ensures.value,
+      known.hour_angle-hour.ensures.value, known.new-4.ensures.value, known.new-3.ensures.value,
+      known.new-2.ensures.value, known.new.ensures.value, known.new-latitude.ensures.value)
+
+pub solarposition-ephemeris-returns-clause-elevation {𝓁} : solarposition-ephemeris-returns-clause-elevation-goal {𝓁}
+solarposition-ephemeris-returns-clause-elevation known =
+    rw (
+      known.number-2.ensures.value, known.elevation-height.ensures.value,
+      known.hour_angle-hour.ensures.value, known.new-4.ensures.value, known.new-3.ensures.value,
+      known.new-2.ensures.value, known.new.ensures.value, known.new-latitude.ensures.value)
+
+pub solarposition-ephemeris-returns-clause-azimuth {𝓁} : solarposition-ephemeris-returns-clause-azimuth-goal {𝓁}
+solarposition-ephemeris-returns-clause-azimuth known =
+    rw (
+      known.number-3.ensures.value, known.azimuth.ensures.value, known.hour_angle-hour.ensures.value,
+      known.new-4.ensures.value, known.new-3.ensures.value, known.new-2.ensures.value,
+      known.new.ensures.value, known.new-latitude.ensures.value)
+
+pub solarposition-ephemeris-returns-clause-apparent_zenith {𝓁} : solarposition-ephemeris-returns-clause-apparent_zenith-goal {𝓁}
+solarposition-ephemeris-returns-clause-apparent_zenith known =
+    rw (
+      known.number-4.ensures.value, known.new-7.ensures.value, known.apparent.is,
+      known.refraction.ensures.value, known.new-6.ensures.value, known.new-5.ensures.value,
+      known.elevation-height.ensures.value, known.hour_angle-hour.ensures.value, known.new-4.ensures.value,
+      known.new-3.ensures.value, known.new-2.ensures.value, known.new.ensures.value,
+      known.new-latitude.ensures.value)
+
+pub solarposition-ephemeris-returns-clause-zenith {𝓁} : solarposition-ephemeris-returns-clause-zenith-goal {𝓁}
+solarposition-ephemeris-returns-clause-zenith known =
+    rw (
+      known.number-5.ensures.value, known.new-8.ensures.value, known.elevation-height.ensures.value,
+      known.hour_angle-hour.ensures.value, known.new-4.ensures.value, known.new-3.ensures.value,
+      known.new-2.ensures.value, known.new.ensures.value, known.new-latitude.ensures.value)
+
+pub solarposition-ephemeris-returns-clause-solar_time {𝓁} : solarposition-ephemeris-returns-clause-solar_time-goal {𝓁}
+solarposition-ephemeris-returns-clause-solar_time known =
+    rw (
+      known.number-6.ensures.value, known.choose-turned.ensures.value, known.abs.ensures.value,
+      known.hour_angle-hour.ensures.value, known.new-4.ensures.value, known.new-3.ensures.value,
+      known.new-2.ensures.value, known.new.ensures.value)

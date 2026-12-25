@@ -1,0 +1,232 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Irradiance ⦃this_target : ThisTarget⦄ where
+
+-- Each goal follows by putting what each step gives, the last one first, into the formula.
+
+from Rattle.pvlib_rattle.crate.needs use
+    irradiance-aoi-returns-goal, irradiance-aoi_projection-returns-clause-bounded-goal,
+    irradiance-aoi_projection-returns-goal, irradiance-beam_component-returns-clause-not_negative-goal,
+    irradiance-beam_component-returns-goal, irradiance-beam_ratio-returns-goal,
+    irradiance-by_clearness-returns-goal, irradiance-clearness-returns-goal,
+    irradiance-get_extra_radiation-returns-goal, irradiance-get_ground_diffuse-returns-goal,
+    irradiance-get_sky_diffuse-returns-goal, irradiance-get_total_irradiance-returns-clause-diffuse-goal,
+    irradiance-get_total_irradiance-returns-clause-direct-goal,
+    irradiance-get_total_irradiance-returns-clause-global-goal,
+    irradiance-get_total_irradiance-returns-clause-ground-goal,
+    irradiance-get_total_irradiance-returns-clause-not_negative-goal,
+    irradiance-get_total_irradiance-returns-clause-sky-goal, irradiance-haydavies-returns-goal,
+    irradiance-isotropic-returns-goal, irradiance-klucher-returns-goal,
+    irradiance-perez-returns-clause-not_negative-goal, irradiance-perez-returns-goal,
+    irradiance-perez_horizon-returns-goal, irradiance-perez_sun-returns-goal,
+    irradiance-poa_components-returns-clause-diffuse-goal,
+    irradiance-poa_components-returns-clause-direct-goal,
+    irradiance-poa_components-returns-clause-global-goal,
+    irradiance-poa_components-returns-clause-ground-goal,
+    irradiance-poa_components-returns-clause-not_negative-goal,
+    irradiance-poa_components-returns-clause-sky-goal, irradiance-reindl-returns-goal
+from Rattle.pvlib_rattle.crate.proofs.Floats use either_not_negative, not_negative_bits, within_1_bits
+from Rattle.pvlib_rattle.specs use IsNotNegative, IsWithin1, forget, sky_diffuse
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌
+
+pub irradiance-get_extra_radiation-returns {𝓁} : irradiance-get_extra_radiation-returns-goal {𝓁}
+irradiance-get_extra_radiation-returns known =
+    rw (
+      known.number.ensures.value, known.new-3.ensures.value, known.ratio.is, known.sin-2.ensures.value,
+      known.cos-2.ensures.value, known.sin.ensures.value, known.cos.ensures.value, known.b.is,
+      known.new-2.ensures.value, known.new.ensures.value)
+
+pub irradiance-aoi_projection-returns {𝓁} : irradiance-aoi_projection-returns-goal {𝓁}
+irradiance-aoi_projection-returns known =
+    rw (
+      known.number.ensures.value, known.within_1.ensures.value, known.cosd-3.ensures.value,
+      known.sind-2.ensures.value, known.sind.ensures.value, known.cosd-2.ensures.value,
+      known.cosd.ensures.value, known.turn.is, known.new-4.ensures.value, known.new-3.ensures.value,
+      known.new-2.ensures.value, known.new.ensures.value)
+
+pub irradiance-aoi_projection-returns-clause-bounded {𝓁} : irradiance-aoi_projection-returns-clause-bounded-goal {𝓁}
+irradiance-aoi_projection-returns-clause-bounded known = within_1_bits known.number.result
+      (subst IsWithin1 (sym known.number.ensures.value) known.within_1.ensures.bounded)
+
+pub irradiance-aoi-returns {𝓁} : irradiance-aoi-returns-goal {𝓁}
+irradiance-aoi-returns known =
+    rw (
+      known.number.ensures.value, known.degrees.ensures.value, known.acos.ensures.value,
+      known.new.ensures.value, known.aoi_projection-projection.ensures.value)
+
+pub irradiance-beam_component-returns {𝓁} : irradiance-beam_component-returns-goal {𝓁}
+irradiance-beam_component-returns known =
+    rw (
+      known.number.ensures.value, known.at_least_0.ensures.value, known.new-2.ensures.value,
+      known.new.ensures.value, known.aoi_projection-projection.ensures.value)
+
+pub irradiance-beam_component-returns-clause-not_negative {𝓁} : irradiance-beam_component-returns-clause-not_negative-goal {𝓁}
+irradiance-beam_component-returns-clause-not_negative known = not_negative_bits known.number.result
+      (subst IsNotNegative (sym known.number.ensures.value) known.at_least_0.ensures.not_negative)
+
+pub irradiance-get_ground_diffuse-returns {𝓁} : irradiance-get_ground_diffuse-returns-goal {𝓁}
+irradiance-get_ground_diffuse-returns known =
+    rw (
+      known.number.ensures.value, known.cosd.ensures.value, known.new-4.ensures.value,
+      known.new-3.ensures.value, known.up.is, known.new-2.ensures.value, known.new.ensures.value)
+
+pub irradiance-isotropic-returns {𝓁} : irradiance-isotropic-returns-goal {𝓁}
+irradiance-isotropic-returns known =
+    rw (
+      known.number.ensures.value, known.cosd.ensures.value, known.new-2.ensures.value,
+      known.new.ensures.value)
+
+pub irradiance-klucher-returns {𝓁} : irradiance-klucher-returns-goal {𝓁}
+irradiance-klucher-returns known =
+    rw (
+      known.number.ensures.value, known.term3.is, known.cube-2.ensures.value, known.sind-2.ensures.value,
+      known.term2.is, known.cube.ensures.value, known.sind.ensures.value, known.term1.is,
+      known.cosd.ensures.value, known.choose-f.ensures.value, known.new-7.ensures.value,
+      known.is_nan.ensures.value, known.clear.is, known.new-6.ensures.value, known.ratio.is,
+      known.new-5.ensures.value, known.new-4.ensures.value, known.new-3.ensures.value,
+      known.new-2.ensures.value, known.at_least_0-cos_tt.ensures.value, known.new.ensures.value,
+      known.aoi_projection-projection.ensures.value)
+
+pub irradiance-beam_ratio-returns {𝓁} : irradiance-beam_ratio-returns-goal {𝓁}
+irradiance-beam_ratio-returns known =
+    rw (
+      known.at_least.ensures.value, known.cosd.ensures.value, known.new-2.ensures.value,
+      known.at_least_0.ensures.value, known.new.ensures.value, known.new-floor.ensures.value,
+      known.aoi_projection-projection.ensures.value)
+
+pub irradiance-haydavies-returns {𝓁} : irradiance-haydavies-returns-goal {𝓁}
+irradiance-haydavies-returns known =
+    rw (
+      known.number.ensures.value, known.at_least_0.ensures.value, known.at_least_0-from_sky.ensures.value,
+      known.new-4.ensures.value, known.sky_view.is, known.cosd.ensures.value, known.new-3.ensures.value,
+      known.anisotropy.is, known.new-2.ensures.value, known.new.ensures.value, known.new-dhi.ensures.value,
+      known.beam_ratio-rb.ensures.value)
+
+pub irradiance-reindl-returns {𝓁} : irradiance-reindl-returns-goal {𝓁}
+irradiance-reindl-returns known =
+    rw (
+      known.number.ensures.value, known.new-8.ensures.value, known.term1.is, known.cosd-2.ensures.value,
+      known.new-7.ensures.value, known.horizon.is, known.cube.ensures.value, known.sind.ensures.value,
+      known.sqrt.ensures.value, known.choose-beam_share.ensures.value, known.new-6.ensures.value,
+      known.at_least_0-level_beam.ensures.value, known.cosd.ensures.value, known.new-5.ensures.value,
+      known.anisotropy.is, known.new-4.ensures.value, known.new-3.ensures.value, known.new-2.ensures.value,
+      known.new.ensures.value, known.beam_ratio-rb.ensures.value)
+
+pub irradiance-clearness-returns {𝓁} : irradiance-clearness-returns-goal {𝓁}
+irradiance-clearness-returns known = rw (known.k.is, known.cube.ensures.value)
+
+pub irradiance-by_clearness-returns {𝓁} : irradiance-by_clearness-returns-goal {𝓁}
+irradiance-by_clearness-returns known =
+    rw (
+      known.choose-6.ensures.value, known.new.ensures.value, known.choose-known.ensures.value,
+      known.choose-5.ensures.value, known.choose-4.ensures.value, known.choose-3.ensures.value,
+      known.choose-upper.ensures.value, known.choose-2.ensures.value, known.choose.ensures.value)
+
+pub irradiance-perez_sun-returns {𝓁} : irradiance-perez_sun-returns-goal {𝓁}
+irradiance-perez_sun-returns known =
+    rw (
+      known.at_least_0.ensures.value, known.by_clearness-f13.ensures.value,
+      known.by_clearness-f12.ensures.value, known.by_clearness-f11.ensures.value)
+
+pub irradiance-perez_horizon-returns {𝓁} : irradiance-perez_horizon-returns-goal {𝓁}
+irradiance-perez_horizon-returns known =
+    rw (
+      known.by_clearness-f23.ensures.value, known.by_clearness-f22.ensures.value,
+      known.by_clearness-f21.ensures.value)
+
+pub irradiance-perez-returns {𝓁} : irradiance-perez-returns-goal {𝓁}
+irradiance-perez-returns known =
+    rw (
+      known.number.ensures.value, known.choose.ensures.value, known.new-10.ensures.value,
+      known.is_nan.ensures.value, known.at_least_0-sky.ensures.value, known.sind.ensures.value,
+      known.term1.is, known.cosd-3.ensures.value, known.new-9.ensures.value, known.at_least-b.ensures.value,
+      known.cosd-2.ensures.value, known.new-8.ensures.value, known.cosd.ensures.value,
+      known.at_least_0-a.ensures.value, known.new-7.ensures.value, known.perez_horizon-f2.ensures.value,
+      known.perez_sun-f1.ensures.value, known.clearness-eps.ensures.value, known.new-6.ensures.value,
+      known.delta.is, known.new-5.ensures.value, known.radians-z.ensures.value, known.new-4.ensures.value,
+      known.new-3.ensures.value, known.new-2.ensures.value, known.new.ensures.value,
+      known.aoi_projection-projection.ensures.value)
+
+pub irradiance-perez-returns-clause-not_negative {𝓁} : irradiance-perez-returns-clause-not_negative-goal {𝓁}
+irradiance-perez-returns-clause-not_negative known = not_negative_bits known.number.result
+      (subst IsNotNegative (sym (known.number.ensures.value ∙ known.choose.ensures.value))
+        (either_not_negative known.is_nan.result known.new-10.result known.at_least_0-sky.result
+          (subst IsNotNegative (sym known.new-10.ensures.value) refl)
+          known.at_least_0-sky.ensures.not_negative))
+
+pub irradiance-poa_components-returns-clause-global {𝓁} : irradiance-poa_components-returns-clause-global-goal {𝓁}
+irradiance-poa_components-returns-clause-global known =
+    rw (
+      known.number.ensures.value, known.diffuse.is, known.new-4.ensures.value, known.new-3.ensures.value,
+      known.at_least_0-direct.ensures.value, known.cosd.ensures.value, known.new-2.ensures.value,
+      known.new.ensures.value)
+
+pub irradiance-poa_components-returns-clause-direct {𝓁} : irradiance-poa_components-returns-clause-direct-goal {𝓁}
+irradiance-poa_components-returns-clause-direct known =
+    rw (
+      known.number-2.ensures.value, known.at_least_0-direct.ensures.value, known.cosd.ensures.value,
+      known.new-2.ensures.value, known.new.ensures.value)
+
+pub irradiance-poa_components-returns-clause-diffuse {𝓁} : irradiance-poa_components-returns-clause-diffuse-goal {𝓁}
+irradiance-poa_components-returns-clause-diffuse known =
+    rw (
+      known.number-3.ensures.value, known.diffuse.is, known.new-4.ensures.value, known.new-3.ensures.value)
+
+pub irradiance-poa_components-returns-clause-sky {𝓁} : irradiance-poa_components-returns-clause-sky-goal {𝓁}
+irradiance-poa_components-returns-clause-sky _ = refl
+
+pub irradiance-poa_components-returns-clause-ground {𝓁} : irradiance-poa_components-returns-clause-ground-goal {𝓁}
+irradiance-poa_components-returns-clause-ground _ = refl
+
+pub irradiance-poa_components-returns-clause-not_negative {𝓁} : irradiance-poa_components-returns-clause-not_negative-goal {𝓁}
+irradiance-poa_components-returns-clause-not_negative known = not_negative_bits known.number-2.result
+      (subst IsNotNegative (sym known.number-2.ensures.value) known.at_least_0-direct.ensures.not_negative)
+
+pub irradiance-get_sky_diffuse-returns {𝓁} : irradiance-get_sky_diffuse-returns-goal {𝓁}
+irradiance-get_sky_diffuse-returns known =
+    let it = known.args in
+    let by = sky_diffuse (forget it.surface_tilt) (forget it.surface_azimuth) (forget it.solar_zenith)
+      (forget it.solar_azimuth) (forget it.dni) (forget it.ghi) (forget it.dhi) in
+    elim known.match-model.branch [
+      | inl way ↦
+        ap forget way.value-is ∙ way.isotropic.ensures.value ∙ sym (ap by way.in-Isotropic.is)
+      | inr (inl way) ↦
+        ap forget way.value-is ∙ way.klucher.ensures.value ∙ sym (ap by way.in-Klucher.is)
+      | inr (inr (inl way)) ↦
+        ap forget way.value-is ∙ way.haydavies.ensures.value ∙ sym (ap by way.in-HayDavies.is)
+      | inr (inr (inr (inl way))) ↦
+        ap forget way.value-is ∙ way.reindl.ensures.value ∙ sym (ap by way.in-Reindl.is)
+      | inr (inr (inr (inr way))) ↦
+        ap forget way.value-is ∙ way.perez.ensures.value ∙ sym (ap by way.in-Perez.is)
+    ]
+
+pub irradiance-get_total_irradiance-returns-clause-global {𝓁} : irradiance-get_total_irradiance-returns-clause-global-goal {𝓁}
+irradiance-get_total_irradiance-returns-clause-global known =
+    rw (
+      known.poa_components.ensures.global, known.get_sky_diffuse-sky.ensures.value,
+      known.get_ground_diffuse-ground.ensures.value, known.aoi-angle.ensures.value)
+
+pub irradiance-get_total_irradiance-returns-clause-direct {𝓁} : irradiance-get_total_irradiance-returns-clause-direct-goal {𝓁}
+irradiance-get_total_irradiance-returns-clause-direct known =
+    rw (
+      known.poa_components.ensures.direct, known.aoi-angle.ensures.value)
+
+pub irradiance-get_total_irradiance-returns-clause-diffuse {𝓁} : irradiance-get_total_irradiance-returns-clause-diffuse-goal {𝓁}
+irradiance-get_total_irradiance-returns-clause-diffuse known =
+    rw (
+      known.poa_components.ensures.diffuse, known.get_ground_diffuse-ground.ensures.value,
+      known.get_sky_diffuse-sky.ensures.value)
+
+pub irradiance-get_total_irradiance-returns-clause-sky {𝓁} : irradiance-get_total_irradiance-returns-clause-sky-goal {𝓁}
+irradiance-get_total_irradiance-returns-clause-sky known =
+    rw (
+      known.poa_components.ensures.sky, known.get_sky_diffuse-sky.ensures.value)
+
+pub irradiance-get_total_irradiance-returns-clause-ground {𝓁} : irradiance-get_total_irradiance-returns-clause-ground-goal {𝓁}
+irradiance-get_total_irradiance-returns-clause-ground known =
+    rw (
+      known.poa_components.ensures.ground, known.get_ground_diffuse-ground.ensures.value)
+
+pub irradiance-get_total_irradiance-returns-clause-not_negative {𝓁} : irradiance-get_total_irradiance-returns-clause-not_negative-goal {𝓁}
+irradiance-get_total_irradiance-returns-clause-not_negative known =
+    known.poa_components.ensures.not_negative

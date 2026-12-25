@@ -1,0 +1,401 @@
+//! Irradiance on a tilted surface, ported from `pvlib.irradiance`.
+
+use crate::real::{acos, at_least, at_least_0, choose, cos, cosd, cube, degrees, number, radians, sin, sind, within_1, Real};
+use std::num::MaybeNan;
+
+/// pvlib's default solar constant.
+pub const SOLAR_CONSTANT: f64 = 1366.1;
+
+/// pvlib's default albedo.
+pub const ALBEDO: f64 = 0.25;
+
+/// Irradiance at the top of the atmosphere, on a plane facing the sun, by
+/// Spencer's method. `day_of_year` starts at 1.
+#[total]
+pub fn get_extra_radiation(day_of_year: f64, solar_constant: f64) -> f64
+    ensures value {
+        specs.forget result ≡ specs.extra_radiation (specs.forget day_of_year) (specs.forget solar_constant)
+    }
+{
+    let b = (MaybeNan::new(day_of_year) - 1.0) * (MaybeNan::new(2.0) * 3.141592653589793 / 365.0);
+    let ratio = cos(b) * 0.034221 + 1.00011 + sin(b) * 0.00128 + cos(b * 2.0) * 0.000719 + sin(b * 2.0) * 0.000077;
+    number(MaybeNan::new(solar_constant) * ratio)
+}
+
+/// Cosine of the angle of incidence. It is negative when the sun is behind
+/// the surface.
+#[total]
+pub fn aoi_projection(surface_tilt: f64, surface_azimuth: f64, solar_zenith: f64, solar_azimuth: f64) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.aoi_projection (specs.forget surface_tilt) (specs.forget surface_azimuth)
+            (specs.forget solar_zenith) (specs.forget solar_azimuth)
+    }
+    ensures bounded { specs.IsWithin1 result }
+{
+    let (tilt, zenith) = (MaybeNan::new(surface_tilt), MaybeNan::new(solar_zenith));
+    let turn = MaybeNan::new(solar_azimuth) - MaybeNan::new(surface_azimuth);
+    number(within_1(cosd(tilt) * cosd(zenith) + sind(tilt) * sind(zenith) * cosd(turn)))
+}
+
+/// Angle between the sun and the surface's normal.
+#[total]
+pub fn aoi(surface_tilt: f64, surface_azimuth: f64, solar_zenith: f64, solar_azimuth: f64) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.aoi (specs.forget surface_tilt) (specs.forget surface_azimuth) (specs.forget solar_zenith)
+            (specs.forget solar_azimuth)
+    }
+{
+    let projection = aoi_projection(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth);
+    number(degrees(acos(MaybeNan::new(projection))))
+}
+
+/// Direct irradiance on the surface, 0 when the sun is behind it.
+#[total]
+pub fn beam_component(
+    surface_tilt: f64,
+    surface_azimuth: f64,
+    solar_zenith: f64,
+    solar_azimuth: f64,
+    dni: f64,
+) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.beam_component (specs.forget surface_tilt) (specs.forget surface_azimuth)
+            (specs.forget solar_zenith) (specs.forget solar_azimuth) (specs.forget dni)
+    }
+    ensures not_negative { specs.IsNotNegative result }
+{
+    let projection = aoi_projection(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth);
+    number(at_least_0(MaybeNan::new(dni) * MaybeNan::new(projection)))
+}
+
+/// Irradiance reflected from the ground.
+#[total]
+pub fn get_ground_diffuse(surface_tilt: f64, ghi: f64, albedo: f64) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.ground_diffuse (specs.forget surface_tilt) (specs.forget ghi) (specs.forget albedo)
+    }
+{
+    let up = MaybeNan::new(ghi) * MaybeNan::new(albedo);
+    number(up * (MaybeNan::new(1.0) - cosd(MaybeNan::new(surface_tilt))) * 0.5)
+}
+
+/// Diffuse irradiance from a sky that is equally bright everywhere.
+#[total]
+pub fn isotropic(surface_tilt: f64, dhi: f64) -> f64
+    ensures value { specs.forget result ≡ specs.isotropic (specs.forget surface_tilt) (specs.forget dhi) }
+{
+    number(MaybeNan::new(dhi) * (cosd(MaybeNan::new(surface_tilt)) + 1.0) * 0.5)
+}
+
+/// Diffuse irradiance from the sky by Klucher's model.
+#[total]
+pub fn klucher(
+    surface_tilt: f64,
+    surface_azimuth: f64,
+    dhi: f64,
+    ghi: f64,
+    solar_zenith: f64,
+    solar_azimuth: f64,
+) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.klucher (specs.forget surface_tilt) (specs.forget surface_azimuth) (specs.forget dhi)
+            (specs.forget ghi) (specs.forget solar_zenith) (specs.forget solar_azimuth)
+    }
+{
+    let projection = aoi_projection(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth);
+    let cos_tt = at_least_0(MaybeNan::new(projection));
+    let (tilt, zenith, dhi) = (MaybeNan::new(surface_tilt), MaybeNan::new(solar_zenith), MaybeNan::new(dhi));
+    let ratio = dhi / MaybeNan::new(ghi);
+    let clear = MaybeNan::new(1.0) - ratio * ratio;
+    // 0 / 0 at night: pvlib uses 0 here.
+    let f = choose(clear.is_nan(), MaybeNan::new(0.0), clear);
+    let term1 = (cosd(tilt) + 1.0) * 0.5;
+    let term2 = f * cube(sind(tilt * 0.5)) + 1.0;
+    let term3 = f * (cos_tt * cos_tt) * cube(sind(zenith)) + 1.0;
+    number(dhi * term1 * term2 * term3)
+}
+
+/// How much more beam irradiance the surface gets than level ground does.
+#[total]
+fn beam_ratio(surface_tilt: f64, surface_azimuth: f64, solar_zenith: f64, solar_azimuth: f64) -> Real
+    ensures value {
+        result
+          ≡ specs.beam_ratio (specs.forget surface_tilt) (specs.forget surface_azimuth) (specs.forget solar_zenith)
+            (specs.forget solar_azimuth)
+    }
+{
+    let projection = aoi_projection(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth);
+    let floor = MaybeNan::new(0.01745);
+    at_least_0(MaybeNan::new(projection)) / at_least(cosd(MaybeNan::new(solar_zenith)), floor)
+}
+
+/// Diffuse irradiance from the sky by the model of Hay and Davies.
+#[total]
+pub fn haydavies(
+    surface_tilt: f64,
+    surface_azimuth: f64,
+    dhi: f64,
+    dni: f64,
+    dni_extra: f64,
+    solar_zenith: f64,
+    solar_azimuth: f64,
+) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.haydavies (specs.forget surface_tilt) (specs.forget surface_azimuth) (specs.forget dhi)
+            (specs.forget dni) (specs.forget dni_extra) (specs.forget solar_zenith) (specs.forget solar_azimuth)
+    }
+{
+    let rb = beam_ratio(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth);
+    let dhi = MaybeNan::new(dhi);
+    let anisotropy = MaybeNan::new(dni) / MaybeNan::new(dni_extra);
+    let sky_view = (cosd(MaybeNan::new(surface_tilt)) + 1.0) * 0.5;
+    let from_sky = at_least_0(dhi * (MaybeNan::new(1.0) - anisotropy) * sky_view);
+    number(from_sky + at_least_0(dhi * (anisotropy * rb)))
+}
+
+/// Diffuse irradiance from the sky by Reindl's model.
+#[total]
+pub fn reindl(
+    surface_tilt: f64,
+    surface_azimuth: f64,
+    dhi: f64,
+    dni: f64,
+    ghi: f64,
+    dni_extra: f64,
+    solar_zenith: f64,
+    solar_azimuth: f64,
+) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.reindl (specs.forget surface_tilt) (specs.forget surface_azimuth) (specs.forget dhi)
+            (specs.forget dni) (specs.forget ghi) (specs.forget dni_extra) (specs.forget solar_zenith)
+            (specs.forget solar_azimuth)
+    }
+{
+    let rb = beam_ratio(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth);
+    let (tilt, dni, ghi) = (MaybeNan::new(surface_tilt), MaybeNan::new(dni), MaybeNan::new(ghi));
+    let anisotropy = dni / MaybeNan::new(dni_extra);
+    let level_beam = at_least_0(dni * cosd(MaybeNan::new(solar_zenith)));
+    let beam_share = choose(ghi == 0.0, MaybeNan::new(0.0), level_beam / ghi);
+    let horizon = beam_share.sqrt() * cube(sind(tilt / 2.0));
+    let term1 = (MaybeNan::new(1.0) - anisotropy) * ((cosd(tilt) + 1.0) / 2.0);
+    number(MaybeNan::new(dhi) * (term1 + anisotropy * rb + term1 * horizon))
+}
+
+/// Perez's sky clearness.
+#[total]
+fn clearness(dhi: Real, dni: Real, z: Real) -> Real
+    ensures value { result ≡ specs.clearness dhi dni z }
+{
+    let k = cube(z) * 1.041;
+    ((dhi + dni) / dhi + k) / (k + 1.0)
+}
+
+/// Picks a coefficient by the bin of the sky's clearness.
+#[total]
+fn by_clearness(eps: Real, a: Real, b: Real, c: Real, d: Real, e: Real, f: Real, g: Real, h: Real) -> Real
+    ensures value { result ≡ specs.by_clearness eps a b c d e f g h }
+{
+    let upper = choose(eps < 2.8, e, choose(eps < 4.5, f, choose(eps < 6.2, g, h)));
+    let known = choose(eps < 1.065, a, choose(eps < 1.23, b, choose(eps < 1.5, c, choose(eps < 1.95, d, upper))));
+    choose(eps >= 0.0, known, MaybeNan::new(f64::NAN))
+}
+
+/// How bright the sky is around the sun.
+#[total]
+fn perez_sun(eps: Real, delta: Real, z: Real) -> Real
+    ensures value { result ≡ specs.perez_sun eps delta z }
+{
+    let f11 = by_clearness(eps, -0.008, 0.13, 0.33, 0.568, 0.873, 1.132, 1.06, 0.678);
+    let f12 = by_clearness(eps, 0.588, 0.683, 0.487, 0.187, -0.392, -1.237, -1.6, -0.327);
+    let f13 = by_clearness(eps, -0.062, -0.151, -0.221, -0.295, -0.362, -0.412, -0.359, -0.25);
+    at_least_0(f11 + f12 * delta + f13 * z)
+}
+
+/// How bright the sky is at the horizon.
+#[total]
+fn perez_horizon(eps: Real, delta: Real, z: Real) -> Real
+    ensures value { result ≡ specs.perez_horizon eps delta z }
+{
+    let f21 = by_clearness(eps, -0.06, -0.019, 0.055, 0.109, 0.226, 0.288, 0.264, 0.156);
+    let f22 = by_clearness(eps, 0.072, 0.066, -0.064, -0.152, -0.462, -0.823, -1.127, -1.377);
+    let f23 = by_clearness(eps, -0.022, -0.029, -0.026, -0.014, 0.001, 0.056, 0.131, 0.251);
+    f21 + f22 * delta + f23 * z
+}
+
+/// Diffuse irradiance from the sky by Perez's model of 1990, with the
+/// coefficients that pvlib calls `allsitescomposite1990`. It is 0 where
+/// `airmass` is NaN, as when the sun is below the horizon.
+#[total]
+pub fn perez(
+    surface_tilt: f64,
+    surface_azimuth: f64,
+    dhi: f64,
+    dni: f64,
+    dni_extra: f64,
+    solar_zenith: f64,
+    solar_azimuth: f64,
+    airmass: f64,
+) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.perez (specs.forget surface_tilt) (specs.forget surface_azimuth) (specs.forget dhi)
+            (specs.forget dni) (specs.forget dni_extra) (specs.forget solar_zenith) (specs.forget solar_azimuth)
+            (specs.forget airmass)
+    }
+    ensures not_negative { specs.IsNotNegative result }
+{
+    let projection = aoi_projection(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth);
+    let (tilt, zenith) = (MaybeNan::new(surface_tilt), MaybeNan::new(solar_zenith));
+    let (dhi, airmass) = (MaybeNan::new(dhi), MaybeNan::new(airmass));
+    let z = radians(zenith);
+    let delta = dhi * airmass / MaybeNan::new(dni_extra);
+    let eps = clearness(dhi, MaybeNan::new(dni), z);
+    let f1 = perez_sun(eps, delta, z);
+    let f2 = perez_horizon(eps, delta, z);
+    let a = at_least_0(MaybeNan::new(projection));
+    let b = at_least(cosd(zenith), cosd(MaybeNan::new(85.0)));
+    let term1 = (MaybeNan::new(1.0) - f1) * 0.5 * (cosd(tilt) + 1.0);
+    let sky = at_least_0(dhi * (term1 + f1 * a / b + f2 * sind(tilt)));
+    number(choose(airmass.is_nan(), MaybeNan::new(0.0), sky))
+}
+
+/// The parts of the irradiance on a surface ("plane of array").
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PoaComponents {
+    pub poa_global: f64,
+    pub poa_direct: f64,
+    pub poa_diffuse: f64,
+    pub poa_sky_diffuse: f64,
+    pub poa_ground_diffuse: f64,
+}
+
+/// Adds the parts up. `aoi` is the angle of incidence.
+#[total]
+pub fn poa_components(aoi: f64, dni: f64, poa_sky_diffuse: f64, poa_ground_diffuse: f64) -> PoaComponents
+    ensures global {
+        specs.forget result.poa_global
+          ≡ specs.poa_global (specs.forget aoi) (specs.forget dni) (specs.forget poa_sky_diffuse)
+            (specs.forget poa_ground_diffuse)
+    }
+    ensures direct {
+        specs.forget result.poa_direct ≡ specs.poa_direct (specs.forget aoi) (specs.forget dni)
+    }
+    ensures diffuse {
+        specs.forget result.poa_diffuse
+          ≡ specs.poa_diffuse (specs.forget poa_sky_diffuse) (specs.forget poa_ground_diffuse)
+    }
+    ensures sky { result.poa_sky_diffuse ≡ poa_sky_diffuse }
+    ensures ground { result.poa_ground_diffuse ≡ poa_ground_diffuse }
+    ensures not_negative { specs.IsNotNegative result.poa_direct }
+{
+    let direct = at_least_0(MaybeNan::new(dni) * cosd(MaybeNan::new(aoi)));
+    let diffuse = MaybeNan::new(poa_sky_diffuse) + MaybeNan::new(poa_ground_diffuse);
+    PoaComponents {
+        poa_global: number(direct + diffuse),
+        poa_direct: number(direct),
+        poa_diffuse: number(diffuse),
+        poa_sky_diffuse,
+        poa_ground_diffuse,
+    }
+}
+
+/// Which model gives the diffuse irradiance from the sky. `dni_extra` is the
+/// irradiance at the top of the atmosphere, from [`get_extra_radiation`], and
+/// `airmass` is from [`crate::atmosphere::get_relative_airmass`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SkyModel {
+    Isotropic,
+    Klucher,
+    HayDavies { dni_extra: f64 },
+    Reindl { dni_extra: f64 },
+    Perez { dni_extra: f64, airmass: f64 },
+}
+
+/// Diffuse irradiance from the sky by the model of your choice.
+#[total]
+pub fn get_sky_diffuse(
+    surface_tilt: f64,
+    surface_azimuth: f64,
+    solar_zenith: f64,
+    solar_azimuth: f64,
+    dni: f64,
+    ghi: f64,
+    dhi: f64,
+    model: SkyModel,
+) -> f64
+    ensures value {
+        specs.forget result
+          ≡ specs.sky_diffuse (specs.forget surface_tilt) (specs.forget surface_azimuth)
+            (specs.forget solar_zenith) (specs.forget solar_azimuth) (specs.forget dni) (specs.forget ghi)
+            (specs.forget dhi) model
+    }
+{
+    match model {
+        SkyModel::Isotropic => isotropic(surface_tilt, dhi),
+        SkyModel::Klucher => klucher(surface_tilt, surface_azimuth, dhi, ghi, solar_zenith, solar_azimuth),
+        SkyModel::HayDavies { dni_extra } => {
+            haydavies(surface_tilt, surface_azimuth, dhi, dni, dni_extra, solar_zenith, solar_azimuth)
+        }
+        SkyModel::Reindl { dni_extra } => {
+            reindl(surface_tilt, surface_azimuth, dhi, dni, ghi, dni_extra, solar_zenith, solar_azimuth)
+        }
+        SkyModel::Perez { dni_extra, airmass } => {
+            perez(surface_tilt, surface_azimuth, dhi, dni, dni_extra, solar_zenith, solar_azimuth, airmass)
+        }
+    }
+}
+
+/// Irradiance on a tilted surface and its parts.
+#[total]
+pub fn get_total_irradiance(
+    surface_tilt: f64,
+    surface_azimuth: f64,
+    solar_zenith: f64,
+    solar_azimuth: f64,
+    dni: f64,
+    ghi: f64,
+    dhi: f64,
+    albedo: f64,
+    model: SkyModel,
+) -> PoaComponents
+    ensures global {
+        specs.forget result.poa_global
+          ≡ specs.total_global (specs.forget surface_tilt) (specs.forget surface_azimuth)
+            (specs.forget solar_zenith) (specs.forget solar_azimuth) (specs.forget dni) (specs.forget ghi)
+            (specs.forget dhi) (specs.forget albedo) model
+    }
+    ensures direct {
+        specs.forget result.poa_direct
+          ≡ specs.total_direct (specs.forget surface_tilt) (specs.forget surface_azimuth)
+            (specs.forget solar_zenith) (specs.forget solar_azimuth) (specs.forget dni)
+    }
+    ensures diffuse {
+        specs.forget result.poa_diffuse
+          ≡ specs.total_diffuse (specs.forget surface_tilt) (specs.forget surface_azimuth)
+            (specs.forget solar_zenith) (specs.forget solar_azimuth) (specs.forget dni) (specs.forget ghi)
+            (specs.forget dhi) (specs.forget albedo) model
+    }
+    ensures sky {
+        specs.forget result.poa_sky_diffuse
+          ≡ specs.sky_diffuse (specs.forget surface_tilt) (specs.forget surface_azimuth)
+            (specs.forget solar_zenith) (specs.forget solar_azimuth) (specs.forget dni) (specs.forget ghi)
+            (specs.forget dhi) model
+    }
+    ensures ground {
+        specs.forget result.poa_ground_diffuse
+          ≡ specs.ground_diffuse (specs.forget surface_tilt) (specs.forget ghi) (specs.forget albedo)
+    }
+    ensures not_negative { specs.IsNotNegative result.poa_direct }
+{
+    let sky = get_sky_diffuse(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth, dni, ghi, dhi, model);
+    let ground = get_ground_diffuse(surface_tilt, ghi, albedo);
+    let angle = aoi(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth);
+    poa_components(angle, dni, sky, ground)
+}

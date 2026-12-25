@@ -1,0 +1,142 @@
+//! Arithmetic that a contract can name. `MaybeNan` has a single NaN and its
+//! operators have no precondition, so each result is a function of the operands.
+
+use std::num::MaybeNan;
+
+pub type Real = MaybeNan<f64>;
+
+#[total]
+pub fn number(x: Real) -> f64
+    ensures value { specs.forget result ≡ x }
+{
+    f64::from_bits(x.to_bits())
+}
+
+/// Every branch goes through here, so that all other code is a straight line.
+#[total]
+pub fn choose(test: bool, yes: Real, no: Real) -> Real
+    ensures value { result ≡ specs.choose test yes no }
+{
+    if test { yes } else { no }
+}
+
+/// `numpy.maximum`, for a `floor` that is a number: a NaN stays a NaN.
+#[total]
+pub fn at_least(x: Real, floor: Real) -> Real
+    ensures value { result ≡ specs.at_least x floor }
+{
+    choose(x < floor, floor, x)
+}
+
+/// `numpy.maximum(x, 0)`.
+#[total]
+pub fn at_least_0(x: Real) -> Real
+    ensures value { result ≡ specs.at_least_0 x }
+    ensures not_negative { specs.IsNotNegative result }
+{
+    if x < 0.0 { MaybeNan::new(0.0) } else { x }
+}
+
+/// `numpy.clip(x, -1, 1)`.
+#[total]
+pub fn within_1(x: Real) -> Real
+    ensures value { result ≡ specs.within_1 x }
+    ensures bounded { specs.IsWithin1 result }
+{
+    choose(x < -1.0, MaybeNan::new(-1.0), choose(x > 1.0, MaybeNan::new(1.0), x))
+}
+
+/// `numpy.mod(x, 360)`.
+#[total]
+pub fn wrap_360(x: Real) -> Real
+    ensures value { result ≡ specs.wrap_360 x }
+{
+    let rest = x % 360.0;
+    choose(rest < 0.0, rest + 360.0, rest)
+}
+
+#[total]
+pub fn cube(x: Real) -> Real
+    ensures value { result ≡ specs.cube x }
+{
+    x * x * x
+}
+
+#[total]
+pub fn cos(x: Real) -> Real
+    ensures value { result ≡ specs.cos x }
+{
+    MaybeNan::new(number(x).cos())
+}
+
+#[total]
+pub fn sin(x: Real) -> Real
+    ensures value { result ≡ specs.sin x }
+{
+    MaybeNan::new(number(x).sin())
+}
+
+#[total]
+pub fn tan(x: Real) -> Real
+    ensures value { result ≡ specs.tan x }
+{
+    MaybeNan::new(number(x).tan())
+}
+
+#[total]
+pub fn asin(x: Real) -> Real
+    ensures value { result ≡ specs.asin x }
+{
+    MaybeNan::new(number(x).asin())
+}
+
+#[total]
+pub fn acos(x: Real) -> Real
+    ensures value { result ≡ specs.acos x }
+{
+    MaybeNan::new(number(x).acos())
+}
+
+#[total]
+pub fn atan2(y: Real, x: Real) -> Real
+    ensures value { result ≡ specs.atan2 y x }
+{
+    let angle = MaybeNan::new(number(y).atan2(number(x)));
+    choose(y.is_nan(), y, choose(x.is_nan(), x, angle))
+}
+
+#[total]
+pub fn power(x: Real, exponent: f64) -> Real
+    ensures value { result ≡ specs.power x exponent }
+{
+    let y = MaybeNan::new(number(x).powf(exponent));
+    choose(x.is_nan(), x, y)
+}
+
+#[total]
+pub fn radians(degrees: Real) -> Real
+    ensures value { result ≡ specs.radians degrees }
+{
+    degrees * 0.017453292519943295
+}
+
+#[total]
+pub fn degrees(radians: Real) -> Real
+    ensures value { result ≡ specs.degrees radians }
+{
+    radians * 57.29577951308232
+}
+
+#[total]
+pub fn cosd(degrees: Real) -> Real
+    ensures value { result ≡ specs.cosd degrees }
+{
+    cos(radians(degrees))
+}
+
+#[total]
+pub fn sind(degrees: Real) -> Real
+    ensures value { result ≡ specs.sind degrees }
+{
+    sin(radians(degrees))
+}

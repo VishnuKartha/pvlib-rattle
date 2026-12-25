@@ -1,0 +1,16 @@
+//! Airmass, ported from `pvlib.atmosphere`.
+
+use crate::real::{choose, cosd, number, power};
+use std::num::MaybeNan;
+
+/// Relative airmass by Kasten and Young (1989), which is pvlib's default.
+/// It is NaN when the sun is below the horizon.
+#[total]
+pub fn get_relative_airmass(zenith: f64) -> f64
+    ensures value { specs.forget result ≡ specs.airmass (specs.forget zenith) }
+{
+    let zenith = MaybeNan::new(zenith);
+    let z = choose(zenith > 90.0, MaybeNan::new(f64::NAN), zenith);
+    let bent = power(MaybeNan::new(90.0) - z + 6.07995, -1.6364);
+    number(MaybeNan::new(1.0) / (cosd(z) + bent * 0.50572))
+}

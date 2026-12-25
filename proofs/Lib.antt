@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Atmosphere
+pub mod Floats
+pub mod Irradiance
+pub mod Real
+pub mod SolarPosition
+pub from Rattle.pvlib_rattle.crate.proofs.Atmosphere use
+    atmosphere-get_relative_airmass-returns
+pub from Rattle.pvlib_rattle.crate.proofs.Irradiance use
+    irradiance-aoi-returns, irradiance-aoi_projection-returns,
+    irradiance-aoi_projection-returns-clause-bounded, irradiance-beam_component-returns,
+    irradiance-beam_component-returns-clause-not_negative, irradiance-beam_ratio-returns,
+    irradiance-by_clearness-returns, irradiance-clearness-returns, irradiance-get_extra_radiation-returns,
+    irradiance-get_ground_diffuse-returns, irradiance-get_sky_diffuse-returns,
+    irradiance-get_total_irradiance-returns-clause-diffuse,
+    irradiance-get_total_irradiance-returns-clause-direct,
+    irradiance-get_total_irradiance-returns-clause-global,
+    irradiance-get_total_irradiance-returns-clause-ground,
+    irradiance-get_total_irradiance-returns-clause-not_negative,
+    irradiance-get_total_irradiance-returns-clause-sky, irradiance-haydavies-returns,
+    irradiance-isotropic-returns, irradiance-klucher-returns, irradiance-perez-returns,
+    irradiance-perez-returns-clause-not_negative, irradiance-perez_horizon-returns,
+    irradiance-perez_sun-returns, irradiance-poa_components-returns-clause-diffuse,
+    irradiance-poa_components-returns-clause-direct, irradiance-poa_components-returns-clause-global,
+    irradiance-poa_components-returns-clause-ground, irradiance-poa_components-returns-clause-not_negative,
+    irradiance-poa_components-returns-clause-sky, irradiance-reindl-returns
+pub from Rattle.pvlib_rattle.crate.proofs.Real use
+    real-acos-returns, real-asin-returns, real-at_least-returns, real-at_least_0-returns,
+    real-at_least_0-returns-clause-not_negative, real-atan2-returns, real-choose-returns, real-cos-returns,
+    real-cosd-returns, real-cube-returns, real-degrees-returns, real-number-returns, real-power-returns,
+    real-radians-returns, real-sin-returns, real-sind-returns, real-tan-returns, real-within_1-returns,
+    real-within_1-returns-clause-bounded, real-wrap_360-returns
+pub from Rattle.pvlib_rattle.crate.proofs.SolarPosition use
+    solarposition-azimuth-returns, solarposition-day_number-returns, solarposition-declination-returns,
+    solarposition-eccentricity-returns, solarposition-ecliptic_longitude-returns,
+    solarposition-elevation-returns, solarposition-ephemeris-returns-clause-apparent_elevation,
+    solarposition-ephemeris-returns-clause-apparent_zenith, solarposition-ephemeris-returns-clause-azimuth,
+    solarposition-ephemeris-returns-clause-elevation, solarposition-ephemeris-returns-clause-solar_time,
+    solarposition-ephemeris-returns-clause-zenith, solarposition-hour_angle-returns,
+    solarposition-kepler-returns, solarposition-kepler_step-returns, solarposition-mean_anomaly-returns,
+    solarposition-obliquity-returns, solarposition-perigee-returns, solarposition-refraction-returns,
+    solarposition-right_ascension-returns, solarposition-sidereal-returns,
+    solarposition-true_anomaly-returns

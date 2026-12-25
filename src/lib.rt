@@ -1,0 +1,10 @@
+//! Solar energy functions, ported from pvlib-python.
+//!
+//! Names and units are pvlib's: angles are in degrees and irradiance is in
+//! W/m². Each contract says exactly which float comes out, for every input:
+//! the formulas are in `specs/`. Which bits a NaN has is left open.
+
+mod real;
+pub mod atmosphere;
+pub mod irradiance;
+pub mod solarposition;

@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Real ⦃this_target : ThisTarget⦄ where
+
+-- Each goal follows by putting what each step gives, the last one first, into the formula.
+
+from Rattle.pvlib_rattle.crate.needs use
+    real-acos-returns-goal, real-asin-returns-goal, real-at_least-returns-goal,
+    real-at_least_0-returns-clause-not_negative-goal, real-at_least_0-returns-goal, real-atan2-returns-goal,
+    real-choose-returns-goal, real-cos-returns-goal, real-cosd-returns-goal, real-cube-returns-goal,
+    real-degrees-returns-goal, real-number-returns-goal, real-power-returns-goal, real-radians-returns-goal,
+    real-sin-returns-goal, real-sind-returns-goal, real-tan-returns-goal,
+    real-within_1-returns-clause-bounded-goal, real-within_1-returns-goal, real-wrap_360-returns-goal
+use Rattle.core.specs.Numbers.Elementary.Models.Arc as Arc
+use Rattle.core.specs.Numbers.Elementary.Models.Power as Power
+from Rattle.pvlib_rattle.crate.proofs.Floats use
+    acos_forget, asin_forget, cos_forget, guarded, is_within_1, same, sin_forget, tan_forget
+from Rattle.pvlib_rattle.specs use IsNotNegative, IsWithin1, acos, asin, cos, forget, sin, tan, within_1
+from Rattle.pvlib_rattle.specs.Real use int
+from RattleIeee.Float use is_nan
+from std.Bool use cond
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub real-number-returns {𝓁} : real-number-returns-goal {𝓁}
+real-number-returns known = ap forget known.from_bits.ensures.value ∙ known.to_bits.ensures.value
+
+pub real-choose-returns {𝓁} : real-choose-returns-goal {𝓁}
+real-choose-returns known = elim known.if-test.branch [
+  | inl way ↦ way.value-is ∙ sym (ap (λ b. cond b known.args.yes known.args.no) way.if-test.is)
+  | inr way ↦ way.value-is ∙ sym (ap (λ b. cond b known.args.yes known.args.no) way.if-test.is)
+]
+
+pub real-at_least-returns {𝓁} : real-at_least-returns-goal {𝓁}
+real-at_least-returns known = rw known.choose.ensures.value
+
+pub real-at_least_0-returns {𝓁} : real-at_least_0-returns-goal {𝓁}
+real-at_least_0-returns known = elim known.if-x-lt0.branch [
+  | inl way ↦
+    way.value-is ∙ way.new.ensures.value ∙ sym (ap (λ b. cond b (int 0) known.args.x) way.if-x-lt0.is)
+  | inr way ↦ way.value-is ∙ sym (ap (λ b. cond b (int 0) known.args.x) way.if-x-lt0.is)
+]
+
+pub real-at_least_0-returns-clause-not_negative {𝓁} : real-at_least_0-returns-clause-not_negative-goal {𝓁}
+real-at_least_0-returns-clause-not_negative known = elim known.if-x-lt0.branch [
+  | inl way ↦ subst IsNotNegative (sym (way.value-is ∙ way.new.ensures.value)) refl
+  | inr way ↦ subst IsNotNegative (sym way.value-is) way.if-x-lt0.is
+]
+
+pub real-within_1-returns {𝓁} : real-within_1-returns-goal {𝓁}
+real-within_1-returns known =
+    rw (
+      known.choose-2.ensures.value, known.choose.ensures.value, known.new-2.ensures.value,
+      known.new.ensures.value)
+
+pub real-within_1-returns-clause-bounded {𝓁} : real-within_1-returns-clause-bounded-goal {𝓁}
+real-within_1-returns-clause-bounded known =
+    let is : known.choose-2.result ≡ within_1 known.args.x =
+      rw (known.choose-2.ensures.value, known.choose.ensures.value, known.new-2.ensures.value, known.new.ensures.value) in
+    subst IsWithin1 (sym is) (is_within_1 known.args.x)
+
+pub real-wrap_360-returns {𝓁} : real-wrap_360-returns-goal {𝓁}
+real-wrap_360-returns known = rw (known.choose.ensures.value, known.rest.is)
+
+pub real-cube-returns {𝓁} : real-cube-returns-goal {𝓁}
+real-cube-returns _ = refl
+
+pub real-cos-returns {𝓁} : real-cos-returns-goal {𝓁}
+real-cos-returns known = known.new.ensures.value ∙ known.cos.ensures.same ∙ cos_forget known.number.result
+    ∙ ap cos known.number.ensures.value
+
+pub real-sin-returns {𝓁} : real-sin-returns-goal {𝓁}
+real-sin-returns known = known.new.ensures.value ∙ known.sin.ensures.same ∙ sin_forget known.number.result
+    ∙ ap sin known.number.ensures.value
+
+pub real-tan-returns {𝓁} : real-tan-returns-goal {𝓁}
+real-tan-returns known = known.new.ensures.value ∙ known.tan.ensures.same ∙ tan_forget known.number.result
+    ∙ ap tan known.number.ensures.value
+
+pub real-asin-returns {𝓁} : real-asin-returns-goal {𝓁}
+real-asin-returns known =
+    known.new.ensures.value ∙ known.asin.ensures.same ∙ asin_forget known.number.result
+    ∙ ap asin known.number.ensures.value
+
+pub real-acos-returns {𝓁} : real-acos-returns-goal {𝓁}
+real-acos-returns known =
+    known.new.ensures.value ∙ known.acos.ensures.same ∙ acos_forget known.number.result
+    ∙ ap acos known.number.ensures.value
+
+pub real-atan2-returns {𝓁} : real-atan2-returns-goal {𝓁}
+real-atan2-returns known =
+    let y = known.args.y in
+    let x = known.args.x in
+    rw (known.choose-2.ensures.value, known.choose.ensures.value, known.is_nan-2.ensures.value, known.is_nan.ensures.value)
+      (guarded (is_nan y) y _ _ λ y_is. guarded (is_nan x) x _ _ λ x_is.
+        known.new-angle.ensures.value ∙ known.atan2.ensures.same
+        ∙ λ i. Arc.atan2 (same known.number.result y known.number.ensures.value y_is i)
+          (same known.number-2.result x known.number-2.ensures.value x_is i))
+
+pub real-power-returns {𝓁} : real-power-returns-goal {𝓁}
+real-power-returns known =
+    let x = known.args.x in
+    rw (known.choose.ensures.value, known.is_nan.ensures.value)
+      (guarded (is_nan x) x _ _ λ x_is.
+        known.new-y.ensures.value ∙ known.powf.ensures.same
+        ∙ ap (λ r. Power.powf r known.args.exponent) (same known.number.result x known.number.ensures.value x_is))
+
+pub real-radians-returns {𝓁} : real-radians-returns-goal {𝓁}
+real-radians-returns _ = refl
+
+pub real-degrees-returns {𝓁} : real-degrees-returns-goal {𝓁}
+real-degrees-returns _ = refl
+
+pub real-cosd-returns {𝓁} : real-cosd-returns-goal {𝓁}
+real-cosd-returns known = rw (known.cos.ensures.value, known.radians.ensures.value)
+
+pub real-sind-returns {𝓁} : real-sind-returns-goal {𝓁}
+real-sind-returns known = rw (known.sin.ensures.value, known.radians.ensures.value)

@@ -1,0 +1,251 @@
+//! Where the sun is, ported from `pvlib.solarposition.ephemeris`.
+//!
+//! pvlib's default is NREL's SPA, which is more exact. This is its smaller
+//! method, without tables.
+
+use crate::real::{asin, atan2, choose, cos, cosd, cube, degrees, number, radians, sin, sind, tan, wrap_360, Real};
+use std::num::MaybeNan;
+
+/// Days since the start of 1900, at 0:00 UTC.
+#[total]
+fn day_number(year: Real, day_of_year: Real) -> Real
+    ensures value { result ≡ specs.day_number year day_of_year }
+{
+    let since = year - 1900.0;
+    since * 365.0 + ((since - 1.0) / 4.0).floor() - 0.5 + day_of_year
+}
+
+/// Sidereal time at Greenwich, in degrees.
+#[total]
+fn sidereal(day: Real, hours: Real) -> Real
+    ensures value { result ≡ specs.sidereal day hours }
+{
+    let t = day / 36525.0;
+    let midnight = MaybeNan::new(6.0) / 24.0 + MaybeNan::new(38.0) / 1440.0
+        + (t * 8640184.542 + 45.836 + t * t * 0.0929) / 86400.0;
+    wrap_360((midnight - midnight.floor()) * 360.0 + hours * 1.0027379093 / 24.0 * 360.0)
+}
+
+#[total]
+fn obliquity(t: Real) -> Real
+    ensures value { result ≡ specs.obliquity t }
+{
+    MaybeNan::new(23.452294) - t * 0.0130125 - t * t * 0.00000164 + cube(t) * 0.000000503
+}
+
+#[total]
+fn perigee(day: Real, t: Real) -> Real
+    ensures value { result ≡ specs.perigee day t }
+{
+    day * 0.0000470684 + 281.22083 + t * t * 0.000453 + cube(t) * 0.000003
+}
+
+#[total]
+fn mean_anomaly(day: Real, t: Real) -> Real
+    ensures value { result ≡ specs.mean_anomaly day t }
+{
+    wrap_360(day * 0.985600267 + 358.47583 - t * t * 0.00015 - cube(t) * 0.000003)
+}
+
+#[total]
+fn eccentricity(t: Real) -> Real
+    ensures value { result ≡ specs.eccentricity t }
+{
+    MaybeNan::new(0.01675104) - t * 0.0000418 - t * t * 0.000000126
+}
+
+/// One step towards the solution of Kepler's equation, unless the last one
+/// changed the angle by 0.0001 degrees or less.
+#[total]
+fn kepler_step(mean: Real, eccentricity: Real, state: (Real, Real)) -> (Real, Real)
+    ensures value { result ≡ specs.kepler_step mean eccentricity state }
+{
+    let (before, now) = state;
+    let moves = (now - before).abs() > 0.0001;
+    let next = mean + degrees(eccentricity) * sind(now);
+    (choose(moves, now, before), choose(moves, next, now))
+}
+
+/// The eccentric anomaly. pvlib repeats the step until it stops moving. The
+/// Earth's orbit needs about four, so eight are enough, and always end.
+#[total]
+fn kepler(mean: Real, eccentricity: Real) -> Real
+    ensures value { result ≡ specs.kepler mean eccentricity }
+{
+    let state = (MaybeNan::new(0.0), mean);
+    let state = kepler_step(mean, eccentricity, state);
+    let state = kepler_step(mean, eccentricity, state);
+    let state = kepler_step(mean, eccentricity, state);
+    let state = kepler_step(mean, eccentricity, state);
+    let state = kepler_step(mean, eccentricity, state);
+    let state = kepler_step(mean, eccentricity, state);
+    let state = kepler_step(mean, eccentricity, state);
+    let state = kepler_step(mean, eccentricity, state);
+    state.1
+}
+
+#[total]
+fn true_anomaly(eccentricity: Real, eccentric_anomaly: Real) -> Real
+    ensures value { result ≡ specs.true_anomaly eccentricity eccentric_anomaly }
+{
+    let stretch = ((eccentricity + 1.0) / (MaybeNan::new(1.0) - eccentricity)).sqrt();
+    let half = atan2(stretch * tan(radians(eccentric_anomaly) / 2.0), MaybeNan::new(1.0));
+    wrap_360(degrees(half)) * 2.0
+}
+
+/// The sun's longitude on the ecliptic, less the aberration.
+#[total]
+fn ecliptic_longitude(day: Real, t: Real) -> Real
+    ensures value { result ≡ specs.ecliptic_longitude day t }
+{
+    let e = eccentricity(t);
+    let anomaly = true_anomaly(e, kepler(mean_anomaly(day, t), e));
+    wrap_360(perigee(day, t) + anomaly) - MaybeNan::new(20.0) / 3600.0
+}
+
+/// In radians, from two angles in degrees.
+#[total]
+fn declination(obliquity: Real, longitude: Real) -> Real
+    ensures value { result ≡ specs.declination obliquity longitude }
+{
+    asin(sind(obliquity) * sind(longitude))
+}
+
+#[total]
+fn right_ascension(obliquity: Real, longitude: Real) -> Real
+    ensures value { result ≡ specs.right_ascension obliquity longitude }
+{
+    degrees(atan2(cosd(obliquity) * sind(longitude), cosd(longitude)))
+}
+
+/// The hour angle in degrees, and the sun's declination in radians.
+#[total]
+fn hour_angle(year: Real, day_of_year: Real, hours: Real, longitude: Real) -> (Real, Real)
+    ensures value { result ≡ specs.hour_angle year day_of_year hours longitude }
+{
+    let midnight = day_number(year, day_of_year);
+    let day = midnight + hours / 24.0;
+    let t = day / 36525.0;
+    let tilt = obliquity(t);
+    let sun = ecliptic_longitude(day, t);
+    let local = wrap_360(sidereal(midnight, hours) + 360.0 + longitude);
+    (local - right_ascension(tilt, sun), declination(tilt, sun))
+}
+
+/// The sun's true elevation.
+#[total]
+fn elevation(latitude: Real, declination: Real, hour_angle: Real) -> Real
+    ensures value { result ≡ specs.elevation latitude declination hour_angle }
+{
+    degrees(asin(
+        cosd(latitude) * cos(declination) * cosd(hour_angle) + sind(latitude) * sin(declination),
+    ))
+}
+
+/// Clockwise from north, from 0 to 360.
+#[total]
+fn azimuth(latitude: Real, declination: Real, hour_angle: Real) -> Real
+    ensures value { result ≡ specs.azimuth latitude declination hour_angle }
+{
+    let north = cosd(latitude) * tan(declination) - sind(latitude) * cosd(hour_angle);
+    let angle = degrees(atan2(-sind(hour_angle), north));
+    choose(angle < 0.0, angle + 360.0, angle)
+}
+
+/// How much the air lifts the sun, in degrees.
+#[total]
+fn refraction(elevation: Real, pressure: Real, temperature: Real) -> Real
+    ensures value { result ≡ specs.refraction elevation pressure temperature }
+{
+    let slope = tan(radians(elevation));
+    let high = MaybeNan::new(58.1) / slope - MaybeNan::new(0.07) / cube(slope)
+        + MaybeNan::new(0.000086) / (cube(slope) * slope * slope);
+    let low = elevation * (elevation * (elevation * (elevation * 0.711 - 12.79) + 103.4) - 518.2) + 1735.0;
+    let set = MaybeNan::new(-20.774) / slope;
+    let zero = MaybeNan::new(0.0);
+    let below = choose(elevation > -0.575, low, choose(elevation > -1.0, set, zero));
+    let seconds = choose(elevation > 85.0, zero, choose(elevation > 5.0, high, below));
+    seconds * (MaybeNan::new(283.0) / (temperature + 273.0) * (pressure / 101325.0) / 3600.0)
+}
+
+/// What [`ephemeris`] gives. Angles are in degrees, and `solar_time` in hours.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SolarPosition {
+    pub apparent_elevation: f64,
+    pub elevation: f64,
+    pub azimuth: f64,
+    pub apparent_zenith: f64,
+    pub zenith: f64,
+    pub solar_time: f64,
+}
+
+/// The sun's position at a time in UTC, given as the year, the day of the
+/// year from 1, and the hours since midnight. Longitude is positive to the
+/// east, `pressure` is in Pa and `temperature` in °C. pvlib's defaults for
+/// these are 101325 and 12.
+#[total]
+pub fn ephemeris(
+    year: f64,
+    day_of_year: f64,
+    hours: f64,
+    latitude: f64,
+    longitude: f64,
+    pressure: f64,
+    temperature: f64,
+) -> SolarPosition
+    ensures apparent_elevation {
+        specs.forget result.apparent_elevation
+          ≡ specs.sun_apparent_elevation
+            (specs.forget year) (specs.forget day_of_year) (specs.forget hours) (specs.forget latitude)
+            (specs.forget longitude) (specs.forget pressure) (specs.forget temperature)
+    }
+    ensures elevation {
+        specs.forget result.elevation
+          ≡ specs.sun_elevation
+            (specs.forget year) (specs.forget day_of_year) (specs.forget hours) (specs.forget latitude)
+            (specs.forget longitude)
+    }
+    ensures azimuth {
+        specs.forget result.azimuth
+          ≡ specs.sun_azimuth
+            (specs.forget year) (specs.forget day_of_year) (specs.forget hours) (specs.forget latitude)
+            (specs.forget longitude)
+    }
+    ensures apparent_zenith {
+        specs.forget result.apparent_zenith
+          ≡ specs.sun_apparent_zenith
+            (specs.forget year) (specs.forget day_of_year) (specs.forget hours) (specs.forget latitude)
+            (specs.forget longitude) (specs.forget pressure) (specs.forget temperature)
+    }
+    ensures zenith {
+        specs.forget result.zenith
+          ≡ specs.sun_zenith
+            (specs.forget year) (specs.forget day_of_year) (specs.forget hours) (specs.forget latitude)
+            (specs.forget longitude)
+    }
+    ensures solar_time {
+        specs.forget result.solar_time
+          ≡ specs.sun_time
+            (specs.forget year) (specs.forget day_of_year) (specs.forget hours) (specs.forget latitude)
+            (specs.forget longitude)
+    }
+{
+    let latitude = MaybeNan::new(latitude);
+    let (hour, sun) = hour_angle(
+        MaybeNan::new(year),
+        MaybeNan::new(day_of_year),
+        MaybeNan::new(hours),
+        MaybeNan::new(longitude),
+    );
+    let height = elevation(latitude, sun, hour);
+    let apparent = height + refraction(height, MaybeNan::new(pressure), MaybeNan::new(temperature));
+    let turned = choose(hour.abs() > 180.0, hour - 360.0, hour);
+    SolarPosition {
+        apparent_elevation: number(apparent),
+        elevation: number(height),
+        azimuth: number(azimuth(latitude, sun, hour)),
+        apparent_zenith: number(MaybeNan::new(90.0) - apparent),
+        zenith: number(MaybeNan::new(90.0) - height),
+        solar_time: number((turned + 180.0) / 15.0),
+    }
+}
