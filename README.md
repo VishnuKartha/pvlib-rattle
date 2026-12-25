@@ -29,7 +29,8 @@ NaN and infinity come out where pvlib gives them. For example, `klucher` is infi
 ## What is checked
 
 - `check/` compares every function with pvlib 0.16.2 on 214 cases, among them night, a sun behind the panel and missing data.
-- No function has a contract yet, so nothing is proved about the numbers.
+- CI builds and runs that comparison with Rattle 0.1.0-preview.3 and with `rustc`.
+- `cargo-rattle prove` proves that the code has no undefined behavior. No function has a contract yet, so nothing is proved about the numbers.
 
 ## Run it
 
