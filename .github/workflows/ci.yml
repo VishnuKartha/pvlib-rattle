@@ -1,0 +1,29 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  rustc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./test.sh
+  rattle:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/rattle-foundation/rattle:0.1.0-preview.3-light
+      options: --user 1001
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo-rattle run
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: ghcr.io/rattle-foundation/rattle:0.1.0-preview.3
+      options: --user 1001
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo-rattle prove

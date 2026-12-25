@@ -1,0 +1,8 @@
+{
+  "name": "pvlib-rattle",
+  "version": "0.1.0",
+  "crates": {
+    "pvlib_rattle": {"path": ".", "deps": ["std"]},
+    "pvlib_rattle_check": {"path": "check", "deps": ["std", "pvlib_rattle"]}
+  }
+}
